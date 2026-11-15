@@ -7,8 +7,8 @@ Works with OpenCV 4.6 (the QADT container) and newer, and with any camera.
 Only the calibration changes between cameras:
   - With a calibration file (from calibrate.py):   --calib calibration.json
   - Without one, it estimates the camera from the resolution and field of
-    view (default: iPhone main 1x camera, about 70 deg horizontal). Distances
-    are only approximate in this mode (roughly 5-15% off).
+    view across the longer side of the image (default 67 deg, the iPhone main
+    1x camera). Distances are only approximate in this mode (a few percent).
 
 Camera frame (OpenCV convention):
     x = right, y = down, z = forward out of the camera.
@@ -36,13 +36,16 @@ def load_intrinsics(calib_path, width, height, hfov_deg):
                   f"{width}x{height}. Pose will be wrong until these match.")
         return K, dist, f"calibration file {calib_path}"
 
-    # Estimated pinhole camera from the field of view, no distortion
-    fx = (width / 2) / np.tan(np.radians(hfov_deg / 2))
+    # Estimated pinhole camera from the field of view, no distortion.
+    # hfov is measured across the image's LONGER side, so portrait and
+    # landscape photos from the same camera give the same result.
+    long_side = max(width, height)
+    fx = (long_side / 2) / np.tan(np.radians(hfov_deg / 2))
     K = np.array([[fx, 0, width / 2],
                   [0, fx, height / 2],
                   [0, 0, 1]], dtype=np.float64)
     dist = np.zeros(5)
-    return K, dist, f"ESTIMATED intrinsics (HFOV {hfov_deg} deg) - approximate only"
+    return K, dist, f"ESTIMATED intrinsics (FOV {hfov_deg} deg on long side) - approximate only"
 
 
 def rotation_to_ypr(rvec):
@@ -123,8 +126,9 @@ def main():
     p.add_argument("--calib", help="calibration.json from calibrate.py (optional)")
     p.add_argument("--tag-size", type=float, default=0.120,
                    help="outer black square edge in metres (default 0.120)")
-    p.add_argument("--hfov", type=float, default=70.0,
-                   help="horizontal field of view in degrees, used only without --calib")
+    p.add_argument("--hfov", type=float, default=67.0,
+                   help="field of view across the image's longer side, in degrees "
+                        "(iPhone 1x is about 67). Used only without --calib")
     p.add_argument("--width", type=int, default=1920, help="requested capture width")
     p.add_argument("--height", type=int, default=1080, help="requested capture height")
     args = p.parse_args()
