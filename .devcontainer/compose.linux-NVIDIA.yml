@@ -9,6 +9,7 @@ services:
       XAUTHORITY: "/home/qadt/.Xauthority"
       PULSE_SERVER: "unix:${XDG_RUNTIME_DIR}/pulse/native"
       XDG_RUNTIME_DIR: "${XDG_RUNTIME_DIR}"
+      SDL_JOYSTICK_DISABLE_UDEV: "1" # ADDED: lets QGC find the radio without udev
     volumes:
       # See compose.linux-nonNVIDIA.yml for why this binds ${XAUTHORITY} rather than
       # assuming ~/.Xauthority (not true under XWayland/Wayland sessions).
@@ -16,5 +17,6 @@ services:
       - "/tmp/.X11-unix:/tmp/.X11-unix" # fastest, unix socket
       - "${XDG_RUNTIME_DIR}:${XDG_RUNTIME_DIR}"
       - "${XDG_RUNTIME_DIR}/pulse/native:${XDG_RUNTIME_DIR}/pulse/native"
+      - "/dev/input:/dev/input" # ADDED: gives the container live access to the radio/remote
 
 # All prerequistes to use the nivida container toolkit are under the `initialize.sh` script ran upon entering the container.
