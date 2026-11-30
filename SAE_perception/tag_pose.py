@@ -5,10 +5,18 @@ relative to the camera.
 
 Works with OpenCV 4.6 (the QADT container) and newer, and with any camera.
 Only the calibration changes between cameras:
-  - With a calibration file (from calibrate.py):   --calib calibration.json
+  - With a calibration file:  --calib calibration.npz  (team format, from
+    SAE_perception/calibration_test.py) or --calib calibration.json
   - Without one, it estimates the camera from the resolution and field of
     view across the longer side of the image (default 67 deg, the iPhone main
     1x camera). Distances are only approximate in this mode (a few percent).
+
+Examples:
+    python tag_pose.py                                  # live camera 0, estimated intrinsics
+    python tag_pose.py --camera 1                       # a different camera number
+    python tag_pose.py --camera http://192.168.1.50:8080/video   # phone stream URL
+    python tag_pose.py --image test.jpg                 # a single saved photo
+    python tag_pose.py --calib calibration.json         # use a real calibration
 
 Camera frame (OpenCV convention):
     x = right, y = down, z = forward out of the camera.
@@ -26,11 +34,20 @@ import numpy as np
 def load_intrinsics(calib_path, width, height, hfov_deg):
     """Return (camera matrix, distortion coefficients, description)."""
     if calib_path:
-        with open(calib_path) as f:
-            calib = json.load(f)
-        K = np.array(calib["camera_matrix"], dtype=np.float64)
-        dist = np.array(calib["dist_coeffs"], dtype=np.float64)
-        cw, ch = calib.get("image_width"), calib.get("image_height")
+        if calib_path.endswith(".npz"):
+            # format from calibration_test.py
+            data = np.load(calib_path)
+            K = np.array(data["mtx"], dtype=np.float64)
+            dist = np.array(data["dist"], dtype=np.float64).ravel()
+            cw, ch = ((int(data["image_size"][0]), int(data["image_size"][1]))
+                      if "image_size" in data else (None, None))
+        else:
+            # format from calibrate.py
+            with open(calib_path) as f:
+                calib = json.load(f)
+            K = np.array(calib["camera_matrix"], dtype=np.float64)
+            dist = np.array(calib["dist_coeffs"], dtype=np.float64).ravel()
+            cw, ch = calib.get("image_width"), calib.get("image_height")
         if (cw, ch) != (width, height):
             print(f"WARNING: calibration is for {cw}x{ch} but frames are "
                   f"{width}x{height}. Pose will be wrong until these match.")
@@ -54,9 +71,9 @@ def rotation_to_ypr(rvec):
     roll = about z (spin in the image)."""
     R, _ = cv.Rodrigues(rvec)
     # Make an upright printed tag squarely facing the camera read (0, 0, 0):
-    #  - the tag's z axis points out of its face, toward the camera (flip y, z)
-    #  - official apriltag-imgs tags are rotated 180 deg relative to OpenCV's
-    #    corner order for the 36h11 dictionary (flip x, y)
+    # the tag's z axis points out of its face, toward the camera (flip y, z)
+    # official apriltag-imgs tags are rotated 180 deg relative to OpenCV's
+    # corner order for the 36h11 dictionary (flip x, y)
     # Combined: flip x and z.
     R = R @ np.diag([-1.0, 1.0, -1.0])
     angles, *_ = cv.RQDecomp3x3(R)
@@ -123,7 +140,7 @@ def main():
     p = argparse.ArgumentParser(description="AprilTag (tag36h11) pose estimation")
     p.add_argument("--camera", default="0", help="camera number or stream URL")
     p.add_argument("--image", help="run on one saved image instead of live video")
-    p.add_argument("--calib", help="calibration.json from calibrate.py (optional)")
+    p.add_argument("--calib", help="calibration file, .npz (team format) or .json (optional)")
     p.add_argument("--tag-size", type=float, default=0.120,
                    help="outer black square edge in metres (default 0.120)")
     p.add_argument("--hfov", type=float, default=67.0,
