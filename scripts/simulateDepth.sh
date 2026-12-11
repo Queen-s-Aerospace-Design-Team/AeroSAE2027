@@ -31,6 +31,11 @@ die()
 
 command -v tmux >/dev/null 2>&1 || die "tmux not found"
 
+# PX4's GstCameraSystem streams the 1080p IMX214 camera to QGC (UDP 5600) and leaks every frame
+# (~186 MB/s) until the Gazebo server is OOM-killed and the drone freezes. PX4's gz_env.sh forces
+# its own server.config, so the plugin is removed from that file (idempotent; image keeps a pristine copy).
+sed -i '/GstCameraSystem/d' "$PX4_DIR/src/modules/simulation/gz_bridge/server.config"
+
 # If this session already exists, just attach to it.
 if tmux has-session -t "$SESSION" 2>/dev/null; then
     tmux attach -t "$SESSION"

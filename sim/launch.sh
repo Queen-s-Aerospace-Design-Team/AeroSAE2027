@@ -38,6 +38,9 @@ export GZ_IP=127.0.0.1
 export GZ_SIM_RESOURCE_PATH="$PX4_GZ/models:$PX4_GZ/worlds:$TEAM_WORLDS"
 export GZ_SIM_SYSTEM_PLUGIN_PATH="$PX4_BUILD/src/modules/simulation/gz_plugins"
 export GZ_SIM_SERVER_CONFIG_PATH="$PX4_DIR/src/modules/simulation/gz_bridge/server.config"
+# PX4's GstCameraSystem streams the 1080p IMX214 camera to QGC and leaks every frame (~186 MB/s)
+# until the server is OOM-killed. Same removal as scripts/simulateDepth.sh.
+sed -i '/GstCameraSystem/d' "$GZ_SIM_SERVER_CONFIG_PATH"
 
 # Each process gets its own process group, so stop() also reaches any children it spawns.
 set -m

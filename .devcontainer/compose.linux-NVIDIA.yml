@@ -12,6 +12,15 @@ services:
       # Mesa llvmpipe (CPU rendering), keeping all render buffers in system RAM.
       NVIDIA_VISIBLE_DEVICES: all
       NVIDIA_DRIVER_CAPABILITIES: all
+      # Hybrid laptops (iGPU drives the display, `prime-select on-demand`): GLX apps default to
+      # the X screen's vendor (Mesa on the iGPU) even with the NVIDIA libs mounted. PRIME render
+      # offload sends Gazebo GUI, RViz, rqt and QGC to the NVIDIA GPU. Harmless on NVIDIA-only hosts.
+      __NV_PRIME_RENDER_OFFLOAD: "1"
+      __GLX_VENDOR_LIBRARY_NAME: nvidia
+      __VK_LAYER_NV_optimus: NVIDIA_only
+      # Headless EGL (Gazebo server's camera sensors) loads only NVIDIA's EGL, so Mesa no longer
+      # probes the GPUs and prints "pci id ... driver (null)" / "renderD128: Permission denied".
+      __EGL_VENDOR_LIBRARY_FILENAMES: /usr/share/glvnd/egl_vendor.d/10_nvidia.json
       XDG_RUNTIME_DIR: "${XDG_RUNTIME_DIR}"
       QT_QPA_PLATFORM: xcb
     volumes:
