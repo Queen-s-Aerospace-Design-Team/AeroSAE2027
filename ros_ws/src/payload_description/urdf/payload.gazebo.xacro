@@ -1,0 +1,119 @@
+<?xml version="1.0"?>
+<!--
+  Gazebo sensors and drive. Topics are Gazebo topics under /$(arg name)/; ros_gz_bridge exposes
+  them to ROS. The world must load the Sensors and Imu systems (PX4's server.config does).
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:property name="ns" value="$(arg name)"/>
+
+  <gazebo reference="camera_link">
+    <sensor name="camera" type="camera">
+      <topic>${ns}/camera/image</topic>
+      <gz_frame_id>${ns}/camera_optical_frame</gz_frame_id>
+      <update_rate>${p['camera']['rate']}</update_rate>
+      <always_on>true</always_on>
+      <camera>
+        <camera_info_topic>${ns}/camera/camera_info</camera_info_topic>
+        <horizontal_fov>${p['camera']['horizontal_fov']}</horizontal_fov>
+        <image>
+          <width>${p['camera']['image'][0]}</width>
+          <height>${p['camera']['image'][1]}</height>
+          <format>R8G8B8</format>
+        </image>
+        <clip><near>0.005</near><far>20</far></clip>
+      </camera>
+    </sensor>
+  </gazebo>
+
+  <!-- VL53L9 stand-in: one ray per zone. The real sensor averages over each zone. -->
+  <xacro:property name="lidar" value="${p['lidar']}"/>
+  <gazebo reference="lidar_link">
+    <sensor name="lidar" type="gpu_lidar">
+      <topic>${ns}/lidar</topic>
+      <gz_frame_id>${ns}/lidar_link</gz_frame_id>
+      <update_rate>${lidar['rate']}</update_rate>
+      <always_on>true</always_on>
+      <lidar>
+        <scan>
+          <horizontal>
+            <samples>${lidar['zones'][0]}</samples>
+            <min_angle>${-lidar['fov'][0] / 2}</min_angle>
+            <max_angle>${lidar['fov'][0] / 2}</max_angle>
+          </horizontal>
+          <vertical>
+            <samples>${lidar['zones'][1]}</samples>
+            <min_angle>${-lidar['fov'][1] / 2}</min_angle>
+            <max_angle>${lidar['fov'][1] / 2}</max_angle>
+          </vertical>
+        </scan>
+        <range><min>${lidar['range'][0]}</min><max>${lidar['range'][1]}</max></range>
+        <noise><type>gaussian</type><mean>0</mean><stddev>${lidar['noise_stddev']}</stddev></noise>
+      </lidar>
+    </sensor>
+  </gazebo>
+
+  <gazebo reference="imu_link">
+    <sensor name="imu" type="imu">
+      <topic>${ns}/imu</topic>
+      <gz_frame_id>${ns}/imu_link</gz_frame_id>
+      <update_rate>${p['imu']['rate']}</update_rate>
+      <always_on>true</always_on>
+    </sensor>
+  </gazebo>
+
+  <!--
+    QTR-8RC stand-in (#135): a strip image of the ground under the sensor. A camera 3 mm up can't
+    see a 75 mm strip, so this one sits higher and its near clip hides the robot in between.
+    Image left is the robot's left. Turning the strip into 8 readings is left to the
+    line-following node.
+  -->
+  <xacro:property name="view_height" value="0.045"/>
+  <gazebo reference="line_sensor_link">
+    <sensor name="line_sensor" type="camera">
+      <pose>0 0 ${view_height - line['ground_gap']} 0 ${pi / 2} 0</pose>
+      <topic>${ns}/line_sensor/image</topic>
+      <gz_frame_id>${ns}/line_sensor_link</gz_frame_id>
+      <update_rate>${line['rate']}</update_rate>
+      <always_on>true</always_on>
+      <camera>
+        <camera_info_topic>${ns}/line_sensor/camera_info</camera_info_topic>
+        <horizontal_fov>${2 * atan(line['size'][1] / 2 / view_height)}</horizontal_fov>
+        <image><width>80</width><height>8</height><format>R8G8B8</format></image>
+        <clip><near>${view_height - line['ground_gap'] * 0.8}</near><far>0.2</far></clip>
+      </camera>
+    </sensor>
+  </gazebo>
+
+  <xacro:property name="max_speed" value="${p['motors']['max_wheel_speed'] * wheel_radius}"/>
+  <xacro:property name="max_accel" value="${p['motors']['max_wheel_accel'] * wheel_radius}"/>
+  <xacro:property name="half_track" value="${p['wheels']['track'] / 2}"/>
+  <gazebo>
+    <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
+      <left_joint>left_wheel_joint</left_joint>
+      <right_joint>right_wheel_joint</right_joint>
+      <wheel_separation>${p['wheels']['track']}</wheel_separation>
+      <wheel_radius>${wheel_radius}</wheel_radius>
+      <max_linear_velocity>${max_speed}</max_linear_velocity>
+      <min_linear_velocity>${-max_speed}</min_linear_velocity>
+      <max_linear_acceleration>${max_accel}</max_linear_acceleration>
+      <min_linear_acceleration>${-max_accel}</min_linear_acceleration>
+      <max_angular_velocity>${max_speed / half_track}</max_angular_velocity>
+      <min_angular_velocity>${-max_speed / half_track}</min_angular_velocity>
+      <max_angular_acceleration>${max_accel / half_track}</max_angular_acceleration>
+      <min_angular_acceleration>${-max_accel / half_track}</min_angular_acceleration>
+      <topic>${ns}/cmd_vel</topic>
+      <odom_topic>${ns}/odom</odom_topic>
+      <tf_topic>${ns}/tf</tf_topic>
+      <frame_id>${ns}/odom</frame_id>
+      <child_frame_id>${ns}/base_footprint</child_frame_id>
+      <odom_publish_frequency>50</odom_publish_frequency>
+    </plugin>
+    <!-- Wheel encoders: position and speed, the same data as /wheel_state in #119. -->
+    <plugin filename="gz-sim-joint-state-publisher-system"
+            name="gz::sim::systems::JointStatePublisher">
+      <topic>${ns}/wheel_state</topic>
+      <joint_name>left_wheel_joint</joint_name>
+      <joint_name>right_wheel_joint</joint_name>
+    </plugin>
+  </gazebo>
+</robot>

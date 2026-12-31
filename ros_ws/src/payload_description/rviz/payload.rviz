@@ -1,0 +1,30 @@
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Grid
+      Enabled: true
+      Cell Size: 0.05
+      Plane Cell Count: 20
+    - Class: rviz_default_plugins/RobotModel
+      Name: Payload
+      Enabled: true
+      Description Source: Topic
+      Description Topic:
+        Value: robot_description
+        Durability Policy: Transient Local
+      TF Prefix: payload
+    - Class: rviz_default_plugins/TF
+      Name: TF
+      Enabled: true
+      Marker Scale: 0.1
+  Global Options:
+    Fixed Frame: payload/base_footprint
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 0.4
+      Pitch: 0.5
+      Yaw: 0.8

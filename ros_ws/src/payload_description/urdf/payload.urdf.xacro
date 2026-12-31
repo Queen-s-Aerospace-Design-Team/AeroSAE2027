@@ -1,0 +1,205 @@
+<?xml version="1.0"?>
+<!--
+  The payload robot. All numbers live in config/payload.yaml.
+  Frames follow REP 103: x forward, y left, z up. base_link is the midpoint of the wheel axle;
+  base_footprint is the point on the ground below it.
+-->
+<robot name="payload" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <!-- Prefix for topics and frame ids, so two payloads can share one simulation. -->
+  <xacro:arg name="name" default="payload"/>
+  <xacro:arg name="config" default="$(find payload_description)/config/payload.yaml"/>
+  <xacro:property name="p" value="${xacro.load_yaml('$(arg config)')}"/>
+
+  <xacro:property name="axle" value="${p['motors']['axle']}"/>
+  <xacro:property name="wheel_radius" value="${p['wheels']['diameter'] / 2}"/>
+  <!-- Underside of the plate above the ground. -->
+  <xacro:property name="ride_height" value="${wheel_radius - axle[2]}"/>
+  <xacro:property name="caster_radius" value="${ride_height / 2}"/>
+
+  <material name="plate"><color rgba="0.45 0.65 0.78 1"/></material>
+  <material name="dark"><color rgba="0.15 0.15 0.15 1"/></material>
+  <material name="board"><color rgba="0.05 0.45 0.20 1"/></material>
+  <material name="rod"><color rgba="0.85 0.55 0.15 1"/></material>
+  <material name="sensor"><color rgba="0.70 0.10 0.10 1"/></material>
+
+  <!-- ================= Building blocks ================= -->
+  <xacro:macro name="box_inertial" params="mass size">
+    <inertial>
+      <mass value="${mass}"/>
+      <inertia ixx="${mass / 12 * (size[1]**2 + size[2]**2)}" ixy="0" ixz="0"
+               iyy="${mass / 12 * (size[0]**2 + size[2]**2)}" iyz="0"
+               izz="${mass / 12 * (size[0]**2 + size[1]**2)}"/>
+    </inertial>
+  </xacro:macro>
+
+  <!-- axis is the direction of the cylinder's length: 'y' for wheels, 'z' for the rod. -->
+  <xacro:macro name="cylinder_inertial" params="mass radius length axis">
+    <xacro:property name="along" value="${mass * radius**2 / 2}"/>
+    <xacro:property name="across" value="${mass / 12 * (3 * radius**2 + length**2)}"/>
+    <inertial>
+      <mass value="${mass}"/>
+      <inertia ixx="${across}" ixy="0" ixz="0" iyy="${along if axis == 'y' else across}" iyz="0"
+               izz="${along if axis == 'z' else across}"/>
+    </inertial>
+  </xacro:macro>
+
+  <!-- Fixes a link to base_link at a point given in Onshape assembly coordinates. -->
+  <xacro:macro name="mount" params="link position">
+    <joint name="${link}_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="${link}"/>
+      <origin xyz="${position[0] - axle[0]} ${position[1] - axle[1]} ${position[2] - axle[2]}"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- A solid box. The link origin is offset from the box centre by -shift (used by sensors,
+       whose origin is the front face). -->
+  <xacro:macro name="box_link" params="link size position mass material shift:=${[0, 0, 0]}">
+    <link name="${link}">
+      <visual>
+        <origin xyz="${shift[0]} ${shift[1]} ${shift[2]}"/>
+        <geometry><box size="${size[0]} ${size[1]} ${size[2]}"/></geometry>
+        <material name="${material}"/>
+      </visual>
+      <collision>
+        <origin xyz="${shift[0]} ${shift[1]} ${shift[2]}"/>
+        <geometry><box size="${size[0]} ${size[1]} ${size[2]}"/></geometry>
+      </collision>
+      <xacro:box_inertial mass="${mass}" size="${size}"/>
+    </link>
+    <xacro:mount link="${link}" position="${position}"/>
+  </xacro:macro>
+
+  <!-- ================= Chassis ================= -->
+  <link name="base_footprint"/>
+  <joint name="base_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 ${wheel_radius}"/>
+  </joint>
+
+  <xacro:property name="motor_size" value="${p['motors']['size']}"/>
+  <link name="base_link">
+    <visual>
+      <geometry><box size="${motor_size[0]} ${motor_size[1]} ${motor_size[2]}"/></geometry>
+      <material name="dark"/>
+    </visual>
+    <xacro:box_inertial mass="${p['motors']['mass']}" size="${motor_size}"/>
+  </link>
+
+  <xacro:box_link link="plate_link" size="${p['plate']['size']}" material="plate"
+                  position="${p['plate']['position']}" mass="${p['plate']['mass']}"/>
+  <xacro:box_link link="battery_link" size="${p['battery']['size']}" material="plate"
+                  position="${p['battery']['position']}" mass="${p['battery']['mass']}"/>
+  <xacro:box_link link="raspberry_pi_link" size="${p['raspberry_pi']['size']}" material="board"
+                  position="${p['raspberry_pi']['position']}" mass="${p['raspberry_pi']['mass']}"/>
+
+  <!-- ================= Docking rod ================= -->
+  <xacro:property name="rod" value="${p['rod']}"/>
+  <xacro:property name="rod_base" value="${p['plate']['size'][2]}"/>
+  <xacro:property name="rod_length" value="${rod['top_height'] - ride_height - rod_base}"/>
+  <link name="rod_link">
+    <visual>
+      <geometry><cylinder radius="${rod['diameter'] / 2}" length="${rod_length}"/></geometry>
+      <material name="rod"/>
+    </visual>
+    <collision>
+      <geometry><cylinder radius="${rod['diameter'] / 2}" length="${rod_length}"/></geometry>
+    </collision>
+    <xacro:cylinder_inertial mass="${rod['mass']}" radius="${rod['diameter'] / 2}"
+                             length="${rod_length}" axis="z"/>
+  </link>
+  <xacro:mount link="rod_link"
+               position="${[rod['position'][0], rod['position'][1], rod_base + rod_length / 2]}"/>
+
+  <!-- ================= Wheels ================= -->
+  <xacro:macro name="wheel" params="side sign">
+    <link name="${side}_wheel_link">
+      <visual>
+        <origin rpy="${pi / 2} 0 0"/>
+        <geometry><cylinder radius="${wheel_radius}" length="${p['wheels']['width']}"/></geometry>
+        <material name="dark"/>
+      </visual>
+      <!-- Thinner than the wheel: Gazebo puts a wide cylinder's contact on its inner edge, which
+           shrinks the effective track and makes the odometry under-report turns. -->
+      <collision>
+        <origin rpy="${pi / 2} 0 0"/>
+        <geometry><cylinder radius="${wheel_radius}" length="0.001"/></geometry>
+      </collision>
+      <xacro:cylinder_inertial mass="${p['wheels']['mass']}" radius="${wheel_radius}"
+                               length="${p['wheels']['width']}" axis="y"/>
+    </link>
+    <joint name="${side}_wheel_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="${side}_wheel_link"/>
+      <origin xyz="0 ${sign * p['wheels']['track'] / 2} 0"/>
+      <axis xyz="0 1 0"/>
+    </joint>
+    <gazebo reference="${side}_wheel_link">
+      <mu1>1.0</mu1>
+      <mu2>1.0</mu2>
+    </gazebo>
+  </xacro:macro>
+  <xacro:wheel side="left" sign="1"/>
+  <xacro:wheel side="right" sign="-1"/>
+
+  <!-- A frictionless ball, so it slides whichever way the robot turns. -->
+  <link name="caster_link">
+    <visual>
+      <geometry><sphere radius="${caster_radius}"/></geometry>
+      <material name="dark"/>
+    </visual>
+    <collision>
+      <geometry><sphere radius="${caster_radius}"/></geometry>
+    </collision>
+    <inertial>
+      <mass value="${p['caster']['mass']}"/>
+      <xacro:property name="caster_i" value="${0.4 * p['caster']['mass'] * caster_radius**2}"/>
+      <inertia ixx="${caster_i}" ixy="0" ixz="0" iyy="${caster_i}" iyz="0" izz="${caster_i}"/>
+    </inertial>
+  </link>
+  <xacro:mount link="caster_link" position="${[p['caster']['forward'], 0, -caster_radius]}"/>
+  <gazebo reference="caster_link">
+    <mu1>0.0</mu1>
+    <mu2>0.0</mu2>
+  </gazebo>
+
+  <!-- ================= Sensor mounts ================= -->
+  <!-- The camera and lidar hang off the front of the rod, measured down from its top. The link
+       origin is the sensor's front face. -->
+  <xacro:macro name="rod_sensor" params="sensor material">
+    <xacro:property name="s" value="${p[sensor]}"/>
+    <xacro:box_link link="${sensor}_link" size="${s['size']}" material="${material}"
+                    position="${[rod['position'][0] + rod['diameter'] / 2 + s['size'][0],
+                                 rod['position'][1],
+                                 rod['top_height'] - ride_height - s['below_rod_top']]}"
+                    mass="${s['mass']}" shift="${[-s['size'][0] / 2, 0, 0]}"/>
+  </xacro:macro>
+  <xacro:rod_sensor sensor="camera" material="board"/>
+  <xacro:rod_sensor sensor="lidar" material="sensor"/>
+
+  <!-- Image convention (REP 103): z out of the lens, x right, y down. -->
+  <link name="camera_optical_frame"/>
+  <joint name="camera_optical_joint" type="fixed">
+    <parent link="camera_link"/>
+    <child link="camera_optical_frame"/>
+    <origin rpy="${-pi / 2} 0 ${-pi / 2}"/>
+  </joint>
+
+  <link name="imu_link"/>
+  <xacro:mount link="imu_link" position="${p['imu']['position']}"/>
+
+  <!-- The link origin is the sensing face, looking down at the ground. -->
+  <xacro:property name="line" value="${p['line_sensor']}"/>
+  <link name="line_sensor_link">
+    <visual>
+      <origin xyz="0 0 ${line['size'][2] / 2}"/>
+      <geometry><box size="${line['size'][0]} ${line['size'][1]} ${line['size'][2]}"/></geometry>
+      <material name="sensor"/>
+    </visual>
+  </link>
+  <xacro:mount link="line_sensor_link"
+               position="${[line['forward'], 0, line['ground_gap'] - ride_height]}"/>
+
+  <xacro:include filename="payload.gazebo.xacro"/>
+</robot>

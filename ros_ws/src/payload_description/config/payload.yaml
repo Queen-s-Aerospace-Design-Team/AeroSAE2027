@@ -1,0 +1,77 @@
+# Every payload dimension and mass. Change the robot here, not in the xacro.
+#
+# Units: metres, kilograms, radians, seconds.
+# Positions are [forward, left, up] from the origin of the Onshape "Payload Test rig" assembly,
+# which sits on the underside of the base plate. To copy a point across from Onshape:
+#   forward = Onshape Y,   left = -(Onshape X),   up = Onshape Z
+#
+# [CAD]         measured with Onshape's Measure tool, Dec 31 2026
+# [CAD view]    scaled from an Onshape view, about +/- 0.5 mm
+# [datasheet]   from the part's datasheet or product page
+# [PLACEHOLDER] not designed yet: a guess that must be replaced
+
+plate:
+  size: [0.1677, 0.0889, 0.004]        # [CAD]
+  position: [0.0, 0.0, 0.002]          # [CAD] centre
+  mass: 0.111                          # 89.5 cm3 [CAD] as solid PLA; no material is set in Onshape
+
+motors:
+  axle: [0.049, 0.0, 0.009]            # [CAD view] midpoint between the two motor shafts
+  size: [0.012, 0.089, 0.010]          # [CAD view] both gearmotors as one block
+  mass: 0.062                          # 2 x 11 g motors [datasheet] + 40 g for small boards (guess)
+  max_wheel_speed: 8.9                 # [datasheet] 85 RPM no-load; slower under load
+  max_wheel_accel: 40.0                # [PLACEHOLDER]
+
+wheels:
+  diameter: 0.040                      # [PLACEHOLDER] no wheels in the CAD or the BOM
+  width: 0.007                         # [PLACEHOLDER]
+  track: 0.101                         # [PLACEHOLDER] centre to centre; shaft tips are 109 mm apart
+  mass: 0.008                          # [PLACEHOLDER]
+
+caster:                                # [PLACEHOLDER] none in the CAD. Radius follows ride height
+  forward: -0.075
+  mass: 0.005
+
+battery:
+  size: [0.035, 0.076, 0.0226]         # [CAD view] battery housing
+  position: [0.021, 0.0, 0.0153]       # [CAD view]
+  mass: 0.075                          # [PLACEHOLDER] weigh the Tattu 3S 850 mAh
+
+raspberry_pi:
+  size: [0.088, 0.056, 0.0166]         # [CAD view] including the port overhang
+  position: [-0.0427, 0.0136, 0.0163]  # [CAD view]
+  mass: 0.046                          # [PLACEHOLDER]
+
+rod:                                   # [PLACEHOLDER] whole section: no rod or latch in the CAD
+  diameter: 0.012
+  position: [0.0635, 0.0]              # [forward, left]
+  top_height: 0.075                    # above the GROUND, not the plate. V10 slit ceiling is 0.078
+  mass: 0.010
+
+camera:                                # Camera Module 3 Wide, on the front of the rod, below the lidar
+  size: [0.008, 0.025, 0.024]          # [datasheet] board outline; depth is approximate
+  below_rod_top: 0.035                 # [PLACEHOLDER] to the lens; keeps the board under the drone body
+  mass: 0.004
+  horizontal_fov: 1.780                # [datasheet] 102 deg
+  image: [1280, 720]
+  rate: 15
+
+lidar:                                 # VL53L9, at the top of the rod, in line with the slit
+  size: [0.008, 0.013, 0.008]          # [PLACEHOLDER] depth includes its mount
+  below_rod_top: 0.004                 # [PLACEHOLDER] to the sensor centre; 0.004 is flush with the top
+  mass: 0.005
+  zones: [54, 42]                      # [datasheet]
+  fov: [0.942, 0.733]                  # [datasheet] 54 x 42 deg
+  range: [0.05, 9.0]                   # [datasheet]
+  noise_stddev: 0.01                   # [PLACEHOLDER]
+  rate: 15
+
+imu:                                   # MPU6050
+  position: [0.066, -0.0287, 0.010]    # [CAD view]
+  rate: 100
+
+line_sensor:                           # QTR-8RC
+  size: [0.013, 0.075, 0.003]          # [datasheet] length and width
+  forward: 0.0813                      # [CAD view]
+  ground_gap: 0.003                    # [datasheet] best at 3 mm, 9.5 mm maximum
+  rate: 50
