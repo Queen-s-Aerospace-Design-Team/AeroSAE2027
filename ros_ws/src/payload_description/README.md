@@ -24,9 +24,19 @@ ros2 launch payload_description description.launch.py rviz:=true   # look at it
 colcon test --packages-select payload_description                  # check an edit
 ```
 
-## Gazebo topics
+To drive it with the drone in Gazebo:
 
-Each topic starts with the robot's `name` (default `payload`), so two payloads can run together.
+```bash
+./sim/launch.sh --world dlz
+ros2 topic pub -r 10 /payload_1/cmd_vel geometry_msgs/msg/Twist '{linear: {x: 0.1}}'
+```
+
+Add `--payload X,Y,YAW` to choose where it starts, and repeat it for a second payload (`payload_2`).
+
+## Topics
+
+Each topic starts with the robot's `name`, so two payloads can run together. `sim/launch.sh` names them `payload_1`,
+`payload_2` and exposes the same topics in ROS 2.
 
 | Topic | Contents |
 | --- | --- |
@@ -34,8 +44,8 @@ Each topic starts with the robot's `name` (default `payload`), so two payloads c
 | `<name>/odom` | Position estimate from the wheels |
 | `<name>/wheel_state` | Wheel position and speed, like the encoders |
 | `<name>/camera/image`, `<name>/camera/camera_info` | Camera Module 3 Wide |
-| `<name>/lidar`, `<name>/lidar/points` | VL53L9 stand-in, 54 × 42 zones |
+| `<name>/lidar/points` | VL53L9 stand-in, 54 × 42 zones |
 | `<name>/line_sensor/image` | QTR-8RC stand-in: a strip image of the ground, left side of the image = robot's left |
 | `<name>/imu` | MPU6050 |
 
-Not connected to `sim/launch.sh` or `ros_gz_bridge` yet.
+TF frames are prefixed the same way, such as `payload_1/base_footprint` and `payload_1/camera_optical_frame`.

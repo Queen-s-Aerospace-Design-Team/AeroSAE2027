@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # PX4 SITL + Gazebo Sim + ros_gz_bridge. Run inside the dev container; one Ctrl-C stops it all.
-#   ./sim/launch.sh [--headless] [--world NAME|FILE.sdf]    (default world: walls)
+#   ./sim/launch.sh [--headless] [--world NAME|FILE.sdf] [--payload X,Y,YAW]... [--no-payload]
+# Default world: walls. Each --payload adds one (payload_1, payload_2, ...) at that pose, in metres
+# and radians. By default there is one, 0.6 m in front of the drone and facing its tag.
 set -eo pipefail   # no -u: ROS setup.bash reads unset variables
 
 SIM_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -10,16 +12,24 @@ PX4_BUILD="$PX4_DIR/build/px4_sitl_default"
 PX4_GZ="$PX4_DIR/Tools/simulation/gz"
 HEADLESS=false
 WORLD=walls
+PAYLOADS=()
+DEFAULT_PAYLOAD=0.6,0,3.1416
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --headless) HEADLESS=true ;;
         --world)    WORLD="${2:?--world needs a value}"; shift ;;
-        -h|--help)  sed -n '2,3p' "$0"; exit 0 ;;
-        *)          sed -n '2,3p' "$0" >&2; exit 1 ;;
+        --payload)
+            [[ "${2:-}" =~ ^-?[0-9.]+,-?[0-9.]+,-?[0-9.]+$ ]] || { echo "--payload needs X,Y,YAW" >&2; exit 1; }
+            PAYLOADS+=("$2"); shift ;;
+        --no-payload) DEFAULT_PAYLOAD= ;;
+        -h|--help)  sed -n '2,5p' "$0"; exit 0 ;;
+        *)          sed -n '2,5p' "$0" >&2; exit 1 ;;
     esac
     shift
 done
+
+[[ ${#PAYLOADS[@]} -gt 0 || -z "$DEFAULT_PAYLOAD" ]] || PAYLOADS=("$DEFAULT_PAYLOAD")
 
 case "$WORLD" in
     *.sdf) SDF="$WORLD" ;;
@@ -37,6 +47,15 @@ source /opt/ros/jazzy/setup.bash
 MODELS="$(mktemp -d /tmp/sim_models.XXXXXX)"
 mkdir "$MODELS/x500_dock"
 xacro "$SIM_DIR/models/x500_dock/model.sdf.xacro" dir:="$SIM_DIR/models/x500_dock" >"$MODELS/x500_dock/model.sdf"
+
+PAYLOAD_PKG="$SIM_DIR/../ros_ws/src/payload_description"
+for i in "${!PAYLOADS[@]}"; do
+    name="payload_$((i + 1))"
+    # config:= is passed so this works before the workspace is built.
+    xacro "$PAYLOAD_PKG/urdf/payload.urdf.xacro" name:="$name" \
+        config:="$PAYLOAD_PKG/config/payload.yaml" >"$MODELS/$name.urdf"
+    sed "s/NAME/$name/g" "$SIM_DIR/payload_bridge.yaml" >"$MODELS/$name.yaml"
+done
 
 # PX4 normally sets these itself, but only when it starts Gazebo, which it doesn't here.
 export GZ_IP=127.0.0.1
@@ -85,6 +104,21 @@ PX4_PID=$!; PIDS+=("$PX4_PID")
 ros2 run ros_gz_bridge parameter_bridge --ros-args \
     -p config_file:="$SIM_DIR/bridge.yaml" -p use_sim_time:=true </dev/null &
 PIDS+=($!)
+
+for i in "${!PAYLOADS[@]}"; do
+    name="payload_$((i + 1))"
+    IFS=, read -r x y yaw <<<"${PAYLOADS[i]}"
+    ros2 run ros_gz_sim create -file "$MODELS/$name.urdf" -name "$name" \
+        -x "$x" -y "$y" -z 0.002 -Y "$yaw" </dev/null &
+    PIDS+=($!)
+    ros2 run ros_gz_bridge parameter_bridge --ros-args -r __ns:="/$name" \
+        -p config_file:="$MODELS/$name.yaml" -p use_sim_time:=true </dev/null &
+    PIDS+=($!)
+    ros2 run robot_state_publisher robot_state_publisher "$MODELS/$name.urdf" --ros-args \
+        -r __ns:="/$name" -r joint_states:=wheel_state -p frame_prefix:="$name/" \
+        -p use_sim_time:=true </dev/null &
+    PIDS+=($!)
+done
 
 # postStart.sh normally starts the agent already; a second one would fight over port 8888.
 if ! pgrep -x MicroXRCEAgent >/dev/null; then

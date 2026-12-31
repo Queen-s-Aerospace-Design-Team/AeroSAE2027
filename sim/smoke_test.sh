@@ -5,7 +5,7 @@
 set -uo pipefail
 
 LOG="$(mktemp /tmp/sim_smoke.XXXXXX.log)"
-PATTERN='px4_sitl_default/bin/px4|gz sim|parameter_bridge'
+PATTERN='px4_sitl_default/bin/px4|gz sim|parameter_bridge|robot_state_publisher'
 # An agent started by postStart.sh isn't the sim's to stop.
 pgrep -x MicroXRCEAgent >/dev/null || PATTERN+='|MicroXRCEAgent'
 
@@ -41,6 +41,14 @@ GZ_IP=127.0.0.1 timeout 20 gz model -m x500_dock_0 -l dock_link 2>/dev/null | gr
 echo "PASS: drone spawned with its dock"
 timeout 20 ros2 topic echo --once /clock >/dev/null 2>&1 || fail "no /clock (ros_gz_bridge)"
 echo "PASS: /clock is publishing (ros_gz_bridge)"
+waits=()
+topics=(odom wheel_state imu camera/image camera/camera_info lidar/points line_sensor/image)
+for topic in "${topics[@]}"; do
+    timeout 20 ros2 topic echo --once "/payload_1/$topic" >/dev/null 2>&1 &
+    waits+=($!)
+done
+for i in "${!waits[@]}"; do wait "${waits[i]}" || fail "no data on /payload_1/${topics[i]}"; done
+echo "PASS: payload spawned and every sensor is publishing"
 # --spin-time: the default 0.5s is too short to discover the agent's topics.
 for _ in {1..5}; do
     ros2 topic list --no-daemon --spin-time 3 2>/dev/null | grep -q '^/fmu/out/' && break
