@@ -47,4 +47,3 @@ test-output/
 perception/recordings/
 perception/training_frames/
 runs/
-.devcontainer/.Xauthority
