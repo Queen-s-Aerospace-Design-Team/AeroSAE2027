@@ -13,7 +13,7 @@ services:
     volumes:
       # See compose.linux-nonNVIDIA.yml for why this binds ${XAUTHORITY} rather than
       # assuming ~/.Xauthority (not true under XWayland/Wayland sessions).
-      - "${XAUTHORITY:-${HOME}/.Xauthority}:/home/qadt/.Xauthority:ro"
+      - "./.Xauthority:/home/qadt/.Xauthority:ro"
       - "/tmp/.X11-unix:/tmp/.X11-unix" # fastest, unix socket
       - "${XDG_RUNTIME_DIR}:${XDG_RUNTIME_DIR}"
       - "${XDG_RUNTIME_DIR}/pulse/native:${XDG_RUNTIME_DIR}/pulse/native"

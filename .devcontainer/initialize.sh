@@ -98,6 +98,11 @@ linux() {
     # mount itself looks fine. Relaxing local X11 access control sidesteps cookie-matching
     # entirely instead of depending on the mount staying in sync. Local-socket-only, so
     # this doesn't expose the display over the network.
+    # Mount a stable copy of the cookie instead of the rotating original (see compose files).
+    # A stale bind source makes Docker create a directory there and the container never starts.
+    rm -rf .devcontainer/.Xauthority
+    cp "${XAUTHORITY:-$HOME/.Xauthority}" .devcontainer/.Xauthority 2>/dev/null || touch .devcontainer/.Xauthority
+    chmod 644 .devcontainer/.Xauthority
     if command -v xhost &>/dev/null; then
         xhost +local: >/dev/null 2>&1 || true
     fi
