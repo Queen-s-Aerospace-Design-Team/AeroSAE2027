@@ -36,6 +36,9 @@ set +u
 # shellcheck disable=SC1091
 source /opt/ros/jazzy/setup.bash
 set -u
+GZ_IP=127.0.0.1 timeout 20 gz model -m x500_dock_0 -l dock_link 2>/dev/null | grep -q dock_link \
+    || fail "drone with dock not spawned"
+echo "PASS: drone spawned with its dock"
 timeout 20 ros2 topic echo --once /clock >/dev/null 2>&1 || fail "no /clock (ros_gz_bridge)"
 echo "PASS: /clock is publishing (ros_gz_bridge)"
 # --spin-time: the default 0.5s is too short to discover the agent's topics.

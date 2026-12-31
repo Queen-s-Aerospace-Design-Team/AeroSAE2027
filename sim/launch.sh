@@ -33,6 +33,11 @@ WORLD_NAME="$(grep -oPm1 '<world\s+name="\K[^"]+' "$SDF")"
 # shellcheck disable=SC1091
 source /opt/ros/jazzy/setup.bash
 
+# PX4 reads <PX4_GZ_MODELS>/<model>/model.sdf, so generate the team's drone in that layout.
+MODELS="$(mktemp -d /tmp/sim_models.XXXXXX)"
+mkdir "$MODELS/x500_dock"
+xacro "$SIM_DIR/models/x500_dock/model.sdf.xacro" dir:="$SIM_DIR/models/x500_dock" >"$MODELS/x500_dock/model.sdf"
+
 # PX4 normally sets these itself, but only when it starts Gazebo, which it doesn't here.
 export GZ_IP=127.0.0.1
 export GZ_SIM_RESOURCE_PATH="$PX4_GZ/models:$PX4_GZ/worlds:$TEAM_WORLDS"
@@ -52,6 +57,7 @@ stop() {
     done
     for pid in "${PIDS[@]}"; do kill -KILL -- "-$pid" 2>/dev/null || true; done
     wait 2>/dev/null || true
+    rm -rf "$MODELS"
 }
 trap 'stop; exit 130' INT TERM
 trap stop EXIT
@@ -70,8 +76,9 @@ fi
 
 # Standalone: PX4 spawns the drone into the running world instead of starting its own
 # Gazebo, which `make px4_sitl` leaves orphaned on Ctrl-C. -d: no interactive shell.
-env -C "$PX4_BUILD/rootfs" PX4_SIM_MODEL=gz_x500_depth PX4_GZ_STANDALONE=1 \
-    PX4_GZ_WORLD="$WORLD_NAME" PX4_GZ_MODELS="$PX4_GZ/models" \
+# Airframe 4002 is x500_depth's; PX4 has no entry of its own for x500_dock.
+env -C "$PX4_BUILD/rootfs" PX4_SYS_AUTOSTART=4002 PX4_SIM_MODEL=gz_x500_dock PX4_GZ_STANDALONE=1 \
+    PX4_GZ_WORLD="$WORLD_NAME" PX4_GZ_MODELS="$MODELS" \
     "$PX4_BUILD/bin/px4" -d </dev/null &
 PX4_PID=$!; PIDS+=("$PX4_PID")
 
