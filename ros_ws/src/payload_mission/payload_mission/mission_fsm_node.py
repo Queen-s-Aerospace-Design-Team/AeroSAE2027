@@ -130,8 +130,12 @@ class MissionFsmNode(Node):
 
     def on_change(self, before, state, heading):
         """Do whatever happens once, on entering a state."""
-        log = self.get_logger().error if state is State.FAULT else self.get_logger().info
-        log(f'{before.value} -> {state.value}: {self.fsm.reason}')
+        text = f'{before.value} -> {state.value}: {self.fsm.reason}'
+        # Two separate calls: rclpy raises an error if one line of code logs at two severities.
+        if state is State.FAULT:
+            self.get_logger().error(text)
+        else:
+            self.get_logger().info(text)
         self.state_heading = heading
         self.state.publish(String(data=state.value))
         if state is State.SLEEP:

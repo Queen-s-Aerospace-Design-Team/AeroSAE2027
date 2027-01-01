@@ -8,7 +8,7 @@ import pytest
 import rclpy
 from rclpy.executors import SingleThreadedExecutor
 from sensor_msgs.msg import JointState, Range
-from std_msgs.msg import Bool, Empty
+from std_msgs.msg import Bool, Empty, UInt8
 
 
 @pytest.fixture
@@ -79,3 +79,27 @@ def test_mission_over_topics(robot):
         executor.spin_once(timeout_sec=0.02)
     assert len(heard['radio/clear_to_take_off']) == 1
     assert len(heard['request_sleep']) == 1
+
+
+def test_fault_stops_the_payload(robot):
+    """A fault after a normal state change must stop the wheels, not crash the node."""
+    node, tester, executor = robot
+    commands = []
+    tester.create_subscription(Twist, 'cmd_vel', commands.append, 10)
+    landed = tester.create_publisher(Empty, 'radio/landed', 10)
+    fault = tester.create_publisher(UInt8, 'mcu_fault', 10)
+
+    def spin_until(done):
+        end = time.monotonic() + 5
+        while not done() and time.monotonic() < end:
+            executor.spin_once(timeout_sec=0.02)
+        assert done()
+
+    spin_until(lambda: landed.get_subscription_count() and fault.get_subscription_count())
+    landed.publish(Empty())
+    spin_until(lambda: commands and commands[-1].linear.x > 0)
+    fault.publish(UInt8(data=1))
+    spin_until(lambda: node.fsm.state.value == 'fault')
+    commands.clear()
+    spin_until(lambda: len(commands) >= 3)
+    assert all(c.linear.x == 0 and c.angular.z == 0 for c in commands[1:])

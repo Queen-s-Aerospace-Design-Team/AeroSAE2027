@@ -1,5 +1,5 @@
 """
-Line following maths, with no ROS so it can be tested on a laptop and reused.
+Line following math, with no ROS so it can be tested on a laptop and reused.
 
 Readings are 8 numbers, robot's left to right: 0 is white floor, 1 is black line. Functions marked
 TODO are the Line-following team's to write.
