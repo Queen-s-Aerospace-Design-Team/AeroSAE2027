@@ -533,24 +533,56 @@ The output should look the same as shown under [Setup - Windows](#setup---window
    colcon build --symlink-install
    source install/setup.zsh
    ```
-2. Launch the sim (opens a tmux session with PX4 SITL, Gazebo, and a couple viewer panes):
+2. Launch the sim. This starts Gazebo, PX4, the drone and one payload in the landing zone:
    ```bash
    cd ~/AeroSAE2027
-   ./scripts/simulateDepth.sh
+   ./sim/launch.sh --world dlz
    ```
 3. Give it 30-60 seconds to spin up, then in a **new** terminal launch QGroundControl:
    ```bash
    ./scripts/launchQGC.sh
    ```
 4. Once QGC shows **"Ready"** next to the logo (top-left), try arming and taking off from its UI. If the drone lifts off in the Gazebo window, that's a full pass!
+5. When you are done, press **Ctrl+C** once in the terminal running the sim. It stops everything. Do this before starting another one.
 
-5. When you are done with the simulation, stop it before starting another one. If a session is left open, `simulateDepth.sh` reattaches to it instead of starting fresh.
-   1. In the PX4 pane (top left), type `shutdown` at the `pxh>` prompt, or press **Ctrl+C**. This stops PX4 and Gazebo.
-   2. In any terminal inside the container, run:
-      ```bash
-      tmux kill-server
-      ```
-      This closes every tmux pane, including RViz and the image viewer.
+### What's in the sim
+
+- **Landing zone (`--world dlz`):** the 8 ft x 8 ft DLZ, with a black line in a square and a notch at each corner for a payload to rest on. The line layout is a placeholder. To change it, edit and run `gz_worlds/generate_dlz_world.py`.
+- **Drone:** PX4's x500 with our payload slit and AprilTag added. The payload enters from the x500's front, which stands in for the right side of our drone, because the x500's landing skids block its sides.
+- **AprilTag:** family 36h11, ID 0, black square 90 mm wide, above the slit. Its size and position are placeholders set in `sim/models/x500_dock/model.sdf.xacro`.
+- **Payload:** starts 0.6 m from the drone, facing the tag. Its dimensions are in `ros_ws/src/payload_description/config/payload.yaml`.
+
+### Launch options
+
+| Option | What it does |
+| --- | --- |
+| `--world NAME` | Choose a world, such as `dlz`. Without it you get PX4's `walls` world |
+| `--payload X,Y,YAW` | Set where the payload starts, in metres and radians from the drone. Repeat it for a second payload |
+| `--no-payload` | Drone only |
+| `--headless` | No Gazebo window |
+
+For example, two payloads, the second on a notch:
+
+```bash
+./sim/launch.sh --world dlz --payload 0.6,0,3.1416 --payload 1.04,1.04,0.785
+```
+
+### Drive the payload and see its sensors
+
+Payloads are named `payload_1` and `payload_2`, and their topics start with that name. In a new terminal:
+
+```bash
+ros2 topic list | grep payload_1                 # everything it publishes
+ros2 run rqt_image_view rqt_image_view /payload_1/camera/image
+ros2 topic pub -r 10 /payload_1/cmd_vel geometry_msgs/msg/Twist '{linear: {x: 0.1}}'   # drive forward; Ctrl+C this, then
+ros2 topic pub --once /payload_1/cmd_vel geometry_msgs/msg/Twist                         # stop
+```
+
+To run the payload's mission instead of driving it by hand, see the [`payload_mission` README](../../ros_ws/src/payload_mission/README.md).
+
+### The older script
+
+`./scripts/simulateDepth.sh` still starts PX4's plain drone in a tmux session, with RViz and an image viewer for its depth camera. It has no landing zone, payload or tag. To stop it, press **Ctrl+C** in the PX4 pane (top left), then run `tmux kill-server`.
 
 ---
 

@@ -62,7 +62,7 @@ Open a pull request from your branch for practice. For the team's normal branch,
 ## 3. Fly the Simulated Drone
 
 Follow [Running the Sim](SETUP.md#running-the-sim) in `SETUP.md` to build the workspace,
-start Gazebo, and open QGroundControl. Use `simulateDepth.sh`; wait for the simulator to
+start Gazebo, and open QGroundControl. Use `./sim/launch.sh --world dlz`; wait for the simulator to
 start, then arm and take off from QGroundControl. Gazebo will take a while to load, be patient when loading it for the first time
 
 If you get stuck, check [SETUP.md](SETUP.md), [CONTRIBUTING.md](CONTRIBUTING.md), and the
