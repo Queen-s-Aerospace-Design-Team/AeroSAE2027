@@ -154,11 +154,20 @@ plane queries, an unused `mask_pixels` computation) and Jetson operational notes
 `nvargus-daemon` / `zed_x_daemon` services behind the ZED X cameras, and how to restart them after
 a bad camera-handoff state.
 
+## `sim/`
+
+`sim/launch.sh` starts this year's simulation: Gazebo, PX4, the ROS bridges and the payloads. It
+generates the drone from `sim/models/x500_dock/model.sdf.xacro`, which adds the payload slit and an
+AprilTag to PX4's `x500_depth`, and each payload from the `payload_description` package.
+`bridge.yaml` lists the drone's topics and `payload_bridge.yaml` one payload's.
+
 ## `gz_worlds/`
+
+`generate_dlz_world.py` writes `dlz.sdf`, the landing zone. Use it with `sim/launch.sh --world dlz`.
 
 `generate_world.py` writes `aeac.sdf`; `testing_room-params.xml` holds its parameters.
 
-Only `simulateTask2.sh` references this directory, and it currently fails to apply the world:
+Besides `sim/launch.sh`, only `simulateTask2.sh` references this directory, and it currently fails to apply the world:
 `PX4_GZ_WORLD` is set with `&&` chaining instead of being exported, so `make`/PX4 never sees it,
 and the path it points at (`gz_worlds/aeac`) lacks the `.sdf` extension the file actually has.
 `simulateDepth.sh` does not use `gz_worlds/` at all — it uses PX4's bundled `walls` world.

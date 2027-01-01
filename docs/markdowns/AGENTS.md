@@ -86,7 +86,12 @@ colcon test-result --verbose
 # Launch QGroundControl
 ./scripts/launchQGC.sh
 
-# PX4 SITL dev simulation in tmux. Creates 5 panes, 4 of them used:
+# This year's simulation: PX4, Gazebo, the drone with its payload dock and AprilTag, and payloads.
+# Options (--payload, --no-payload, --headless) are in docs/markdowns/SETUP.md, "Running the Sim".
+./sim/launch.sh --world dlz
+./sim/smoke_test.sh             # starts it headless, checks topics, checks it stops cleanly
+
+# Older PX4 SITL dev simulation in tmux. Creates 5 panes, 4 of them used:
 #   .0 PX4 SITL (make px4_sitl - this is what launches Gazebo, it is not its own pane)
 #   .1 ros_gz_bridge parameter_bridge   .2 rviz2   .3 rqt_image_view   .4 idle shell
 # requires PX4-Autopilot checked out at ~/PX4-Autopilot
@@ -143,6 +148,8 @@ Don't do this preemptively on every build/container rebuild — it defeats colco
 - **`navigation_core`** (Python): bridges `cmd_vel`-style commands to PX4 setpoints (`cmd_vel_to_px4.py`), plus a test node (`cmd_vel_test.py`).
 - **`hardware_controllers`** (Python): `gimbal_controller` node — drives the payload gimbal PWM and the water-release GPIO. Deployed with explicit pin params (see `deployment/compose.hardware.yml`).
 - **`google_drive`** / **`google_drive_interfaces`**: `drive_uploader` node + `DriveUploader.srv` for uploading captured media to Google Drive. OAuth client config lives in `.credentials/credentials.json`; `token.json` is produced by `generate_token.py` and is gitignored.
+- **`payload_description`** (Python): the payload robot's xacro, sensors and Gazebo drive. Every dimension is in `config/payload.yaml`.
+- **`payload_mission`** (Python): the payload's mission state machine, a node per sensor, and the ESP32 link. A skeleton; its README lists what is unwritten and who tracks it. Replaces `mcu_pi`.
 - **`pubsub_01`**: minimal ROS 2 pub/sub example package (not part of the mission stack).
 - **`px4_msgs`**, **`px4_ros_com`**: vendored, unmodified upstream PX4 packages (message/service definitions and the ROS 2 bridge library). Treat as third-party — if PX4 message defs need updating, follow the sync procedure in `px4_msgs/README.md` rather than hand-editing.
 
@@ -156,9 +163,12 @@ All packages communicate with PX4 over the standard `/fmu/in/*` and `/fmu/out/*`
 
 ### `gz_worlds/` — Gazebo simulation
 
-`generate_world.py` writes `aeac.sdf`; `testing_room-params.xml` holds its parameters. Only
-`simulateTask2.sh` references this directory at all — and currently does so ineffectively (see the
-caveat under **Build & run**). `simulateDepth.sh` does not use `gz_worlds/`; it relies on PX4's own
+`generate_dlz_world.py` writes `dlz.sdf`, the landing zone with its line and notches. `sim/launch.sh
+--world NAME` looks here first, then in PX4's worlds.
+
+`generate_world.py` writes `aeac.sdf`; `testing_room-params.xml` holds its parameters. Besides
+`sim/launch.sh`, only `simulateTask2.sh` references this directory, and currently does so
+ineffectively (see the caveat under **Build & run**). `simulateDepth.sh` does not use `gz_worlds/`; it relies on PX4's own
 bundled `walls` world.
 
 ### Deployment vs. devcontainer compose files
