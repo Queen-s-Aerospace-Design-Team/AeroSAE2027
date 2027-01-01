@@ -1,0 +1,56 @@
+# Settings for every node in the package. Metres, seconds and radians unless the name says otherwise.
+# Every number is a starting guess to tune, except where noted.
+# "/**/" matches the node with or without a namespace such as /payload_1.
+
+/**/mission_fsm_node:
+  ros__parameters:
+    rate_hz: 20.0
+    sensor_timeout: 0.5        # a sensor quiet for this long counts as seeing nothing
+    wheel_radius: 0.020        # keep in step with payload_description
+    drive_off_speed: 0.05
+    search_spacing: 0.3        # distance between search stops
+    look_time: 5.0             # turn and look for this long at each stop
+    detect_range: 1.5          # ignore lidar objects farther away than this
+    lost_time: 1.0
+    insert_range: 0.25         # the tag leaves the camera's view at about 0.2
+    insert_tolerance: 0.005    # the rod has 4 mm of clearance each side
+    insert_time: 5.0
+    max_insert_tries: 3
+    wake_check_time: 5.0
+    drive_off_time: 60.0
+    follow_time: 120.0
+    search_time: 180.0
+    approach_time: 60.0
+
+/**/camera_node:
+  ros__parameters:
+    tag_id: 0                  # matches the simulated drone
+    tag_size: 0.090            # black square, matches the simulated drone
+    lost_time: 0.3
+
+/**/lidar_node:
+  ros__parameters:
+    sensor_height: 0.071       # keep in step with payload_description
+    # Heights above the ground. Between them is the dock; outside are the floor and landing gear,
+    # and the wings and motors, which stick out ahead of the dock and would read as closer.
+    ignore_below: 0.045
+    ignore_above: 0.120
+
+/**/line_following_node:
+  ros__parameters:
+    threshold: 0.5             # 0 white, 1 black
+
+/**/imu_node:
+  ros__parameters:
+    gyro_z_bias: 0.0
+
+/**/esp32_comms_node:
+  ros__parameters:
+    port: /dev/mcu_pi
+    baud_rate: 115200
+    post_open_settle_s: 2.0
+    track_width_m: 0.101       # keep in step with payload_description
+    wheel_radius_m: 0.020
+    max_wheel_speed_mm_s: 178.0
+    send_rate_hz: 20.0
+    cmd_timeout_s: 0.5
