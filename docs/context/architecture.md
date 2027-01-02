@@ -157,8 +157,10 @@ a bad camera-handoff state.
 ## `sim/`
 
 `sim/launch.sh` starts this year's simulation: Gazebo, PX4, the ROS bridges and the payloads. It
-generates the drone from `sim/models/x500_dock/model.sdf.xacro`, which adds the payload slit and an
-AprilTag to PX4's `x500_depth`, and each payload from the `payload_description` package.
+generates the drone from `sim/models/vtol_dock/model.sdf.xacro`, a tri-motor tiltrotor VTOL with a
+depth camera, the payload slit and an AprilTag, and each payload from the `payload_description`
+package. In the same folder, `22000_gz_vtol_dock` holds the drone's PX4 settings, which `launch.sh`
+adds to PX4's own airframes at startup, and `generate_meshes.py` writes the shapes in `meshes/`.
 `bridge.yaml` lists the drone's topics and `payload_bridge.yaml` one payload's.
 
 ## `gz_worlds/`

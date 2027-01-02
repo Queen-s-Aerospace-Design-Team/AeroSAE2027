@@ -91,7 +91,7 @@ idle shell; the scripts' own "2x2 grid" comment is wrong):
 
 | Script | World / target |
 | --- | --- |
-| `./sim/launch.sh --world dlz` | `gz_worlds/dlz.sdf`, our `x500_dock` drone on airframe 4002 (`x500_depth`), plus payloads. Doesn't use tmux |
+| `./sim/launch.sh --world dlz` | `gz_worlds/dlz.sdf`, our `vtol_dock` tiltrotor VTOL on our own airframe 22000, plus payloads. Doesn't use tmux |
 | `./scripts/simulateDepth.sh` | PX4's bundled `walls` world, target `gz_x500_depth_walls` |
 | `./scripts/simulateTask2.sh` | target `gz_x500_depth`; **intends** `gz_worlds/aeac` but does not load it — see below |
 

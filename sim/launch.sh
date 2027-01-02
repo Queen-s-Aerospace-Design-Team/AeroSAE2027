@@ -45,8 +45,12 @@ source /opt/ros/jazzy/setup.bash
 
 # PX4 reads <PX4_GZ_MODELS>/<model>/model.sdf, so generate the team's drone in that layout.
 MODELS="$(mktemp -d /tmp/sim_models.XXXXXX)"
-mkdir "$MODELS/x500_dock"
-xacro "$SIM_DIR/models/x500_dock/model.sdf.xacro" dir:="$SIM_DIR/models/x500_dock" >"$MODELS/x500_dock/model.sdf"
+DRONE="$SIM_DIR/models/vtol_dock"
+mkdir "$MODELS/vtol_dock"
+xacro "$DRONE/model.sdf.xacro" dir:="$DRONE" >"$MODELS/vtol_dock/model.sdf"
+# Its PX4 settings: PX4's own startup files (as links) plus the team's airframe.
+cp -rs "$PX4_BUILD/etc" "$MODELS/etc"
+cp "$DRONE/22000_gz_vtol_dock" "$MODELS/etc/init.d-posix/airframes/"
 
 PAYLOAD_PKG="$SIM_DIR/../ros_ws/src/payload_description"
 for i in "${!PAYLOADS[@]}"; do
@@ -95,10 +99,9 @@ fi
 
 # Standalone: PX4 spawns the drone into the running world instead of starting its own
 # Gazebo, which `make px4_sitl` leaves orphaned on Ctrl-C. -d: no interactive shell.
-# Airframe 4002 is x500_depth's; PX4 has no entry of its own for x500_dock.
-env -C "$PX4_BUILD/rootfs" PX4_SYS_AUTOSTART=4002 PX4_SIM_MODEL=gz_x500_dock PX4_GZ_STANDALONE=1 \
+env -C "$PX4_BUILD/rootfs" PX4_SYS_AUTOSTART=22000 PX4_SIM_MODEL=gz_vtol_dock PX4_GZ_STANDALONE=1 \
     PX4_GZ_WORLD="$WORLD_NAME" PX4_GZ_MODELS="$MODELS" \
-    "$PX4_BUILD/bin/px4" -d </dev/null &
+    "$PX4_BUILD/bin/px4" -d "$MODELS/etc" </dev/null &
 PX4_PID=$!; PIDS+=("$PX4_PID")
 
 ros2 run ros_gz_bridge parameter_bridge --ros-args \

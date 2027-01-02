@@ -86,7 +86,7 @@ colcon test-result --verbose
 # Launch QGroundControl
 ./scripts/launchQGC.sh
 
-# This year's simulation: PX4, Gazebo, the drone with its payload dock and AprilTag, and payloads.
+# This year's simulation: PX4, Gazebo, the VTOL drone with its payload dock and AprilTag, and payloads.
 # Options (--payload, --no-payload, --headless) are in docs/markdowns/SETUP.md, "Running the Sim".
 ./sim/launch.sh --world dlz
 ./sim/smoke_test.sh             # starts it headless, checks topics, checks it stops cleanly

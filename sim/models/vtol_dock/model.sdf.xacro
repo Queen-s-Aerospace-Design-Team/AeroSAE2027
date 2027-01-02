@@ -1,0 +1,427 @@
+<?xml version="1.0"?>
+<!--
+  The simulated drone: the team's tri-motor tiltrotor VTOL, with a depth camera and the payload dock
+  (a T-slot and an AprilTag). The two rotors ahead of the wing tilt forward for fixed-wing flight;
+  the third, at the root of the tail boom, is fixed and stops. sim/launch.sh turns this into an SDF
+  file each time it starts. Edit the numbers below; metres and kilograms.
+
+  base_link is at the centre of gravity, assumed to be at the wing's quarter chord. Dock heights are
+  above flat ground, everything else is relative to base_link: x forward, y left, z up.
+
+  [drawing]     stated on the configuration drawing (Jan 1 2027)
+  [scaled]      scaled from that drawing by its wingspan, about +/- 5 mm
+  [PLACEHOLDER] a guess that must be replaced: inertia, aerodynamics, thrust, landing gear, camera
+
+  Flight settings are in 22000_gz_vtol_dock; rotor positions and tilt limits must match there. The
+  visible shapes come from generate_meshes.py.
+
+  The slot runs front to back between the landing skids (249 mm apart; the CAD's wheel gap is
+  240 mm). The payload enters from this drone's FRONT, which stands in for the RIGHT side of ours.
+-->
+<sdf version="1.9" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:arg name="dir" default=""/>  <!-- this folder, for the tag image -->
+
+  <!-- Slot, measured from the V10 drone CAD (Dec 31 2026). Provisional. -->
+  <xacro:property name="neck_width" value="0.020"/>
+  <xacro:property name="head_width" value="0.080"/>
+  <xacro:property name="slot_length" value="0.090"/>
+  <xacro:property name="body_bottom" value="0.053"/>
+  <xacro:property name="neck_top" value="0.063"/>
+  <xacro:property name="slot_ceiling" value="0.078"/>
+  <xacro:property name="body_top" value="0.088"/>
+
+  <!-- Tag: 36h11, ID 0. Size and position are placeholders until Perception decides (#146).
+       tag_size is the black square; the image adds a white border one eighth as wide. -->
+  <xacro:property name="tag_size" value="0.090"/>
+  <xacro:property name="tag_bottom" value="0.088"/>
+
+  <!-- Stand-in structure, not from the CAD. -->
+  <xacro:property name="wall" value="0.010"/>
+  <xacro:property name="dock_mass" value="0.050"/>
+  <xacro:property name="base_height" value="0.260"/>  <!-- base_link when landed [PLACEHOLDER] -->
+  <xacro:property name="belly" value="0.215"/>
+
+  <xacro:property name="total_mass" value="1.588"/>      <!-- [drawing] maximum weight -->
+  <xacro:property name="wing_y" value="0.668"/>          <!-- [drawing] half of the 1.336 m span -->
+  <xacro:property name="wing_z" value="0.030"/>          <!-- [scaled] -->
+  <xacro:property name="front_x" value="0.119"/>         <!-- [scaled] tilting rotors -->
+  <xacro:property name="front_y" value="0.328"/>         <!-- [scaled] -->
+  <xacro:property name="rear_x" value="-0.245"/>         <!-- [scaled] fixed rotor -->
+  <xacro:property name="motor_z" value="0.036"/>         <!-- [scaled] also the tilt axis -->
+  <xacro:property name="rotor_z" value="0.061"/>         <!-- [scaled] -->
+  <xacro:property name="boom_end" value="-0.538"/>       <!-- [scaled] -->
+  <xacro:property name="boom_z" value="0.017"/>          <!-- [scaled] -->
+  <xacro:property name="tilt_back" value="${radians(20)}"/>   <!-- [PLACEHOLDER] -->
+  <xacro:property name="skid_y" value="0.132"/>          <!-- [PLACEHOLDER] -->
+  <xacro:property name="skid" value="0.015"/>            <!-- [PLACEHOLDER] thickness -->
+  <xacro:property name="camera_x" value="0.150"/>        <!-- [PLACEHOLDER] -->
+  <xacro:property name="camera_mass" value="0.061"/>     <!-- OakD-Lite, from PX4's model -->
+  <xacro:property name="airspeed_mass" value="0.015"/>   <!-- airspeed sensor, from PX4's model -->
+  <xacro:property name="motor_mass" value="0.050"/>      <!-- [PLACEHOLDER] each front motor and tilt -->
+  <xacro:property name="rotor_mass" value="0.005"/>      <!-- [PLACEHOLDER] -->
+
+  <!-- base_link's mass and its balance point, so that the whole drone has total_mass at its origin. -->
+  <xacro:property name="base_mass"
+                  value="${total_mass - dock_mass - camera_mass - airspeed_mass - 2 * motor_mass - 3 * rotor_mass}"/>
+  <xacro:property name="base_com_x" value="${-(camera_mass * camera_x + 2 * (motor_mass + rotor_mass) * front_x
+                                                + rotor_mass * rear_x) / base_mass}"/>
+  <xacro:property name="outer_width" value="${head_width + 2 * wall}"/>
+  <xacro:property name="lip_width" value="${(outer_width - neck_width) / 2}"/>
+  <xacro:property name="panel" value="${tag_size * 1.25}"/>
+
+  <!-- A box given by its bottom and top heights above the ground. -->
+  <xacro:macro name="part" params="name x:=0 y:=0 low high length width">
+    <collision name="${name}">
+      <pose>${x} ${y} ${(low + high) / 2} 0 0 0</pose>
+      <geometry><box><size>${length} ${width} ${high - low}</size></box></geometry>
+    </collision>
+    <visual name="${name}_visual">
+      <pose>${x} ${y} ${(low + high) / 2} 0 0 0</pose>
+      <geometry><box><size>${length} ${width} ${high - low}</size></box></geometry>
+      <material><ambient>0.5 0.5 0.55 1</ambient><diffuse>0.5 0.5 0.55 1</diffuse></material>
+    </visual>
+  </xacro:macro>
+
+  <!-- Airframe parts -->
+  <xacro:macro name="paint" params="rgb:='0.10 0.10 0.11'">
+    <material><ambient>${rgb} 1</ambient><diffuse>${rgb} 1</diffuse></material>
+  </xacro:macro>
+
+  <xacro:macro name="beam" params="name xyz size collide:=true">
+    <xacro:if value="${collide}">
+      <collision name="${name}_collision">
+        <pose>${xyz} 0 0 0</pose>
+        <geometry><box><size>${size}</size></box></geometry>
+      </collision>
+    </xacro:if>
+    <visual name="${name}">
+      <pose>${xyz} 0 0 0</pose>
+      <geometry><box><size>${size}</size></box></geometry>
+      <xacro:paint/>
+    </visual>
+  </xacro:macro>
+
+  <xacro:macro name="noise" params="stddev extra:=''">
+    <noise type="gaussian">
+      <mean>0</mean>
+      <stddev>${stddev}</stddev>
+      <xacro:if value="${extra != ''}">
+        <dynamic_bias_stddev>${extra.split()[0]}</dynamic_bias_stddev>
+        <dynamic_bias_correlation_time>${extra.split()[1]}</dynamic_bias_correlation_time>
+      </xacro:if>
+    </noise>
+  </xacro:macro>
+
+  <xacro:macro name="noise_xyz" params="stddev extra:=''">
+    <x><xacro:noise stddev="${stddev}" extra="${extra}"/></x>
+    <y><xacro:noise stddev="${stddev}" extra="${extra}"/></y>
+    <z><xacro:noise stddev="${stddev}" extra="${extra}"/></z>
+  </xacro:macro>
+
+  <!-- Turns a joint to the angle PX4 publishes on servo_<number>, at up to 6 rad/s. -->
+  <xacro:macro name="servo" params="joint number">
+    <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+      <joint_name>${joint}</joint_name>
+      <sub_topic>servo_${number}</sub_topic>
+      <use_velocity_commands>true</use_velocity_commands>
+      <cmd_max>6</cmd_max>
+      <cmd_min>-6</cmd_min>
+    </plugin>
+  </xacro:macro>
+
+  <!-- parent: base_link for a fixed rotor, or the tilting motor that carries it. -->
+  <xacro:macro name="rotor" params="number x y parent direction rgb">
+    <link name="rotor_${number}">
+      <pose>${x} ${y} ${rotor_z} 0 0 0</pose>
+      <inertial>
+        <mass>${rotor_mass}</mass>
+        <inertia>
+          <ixx>1e-5</ixx><iyy>1e-5</iyy><izz>2e-5</izz>
+          <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+        </inertia>
+      </inertial>
+      <collision name="rotor_${number}_collision">
+        <geometry><cylinder><length>0.005</length><radius>0.083</radius></cylinder></geometry>
+      </collision>
+      <visual name="rotor_${number}_visual">
+        <geometry>
+          <mesh><uri>$(arg dir)/meshes/propeller_${direction}.obj</uri></mesh>
+        </geometry>
+        <xacro:paint rgb="${rgb}"/>
+      </visual>
+    </link>
+    <joint name="rotor_${number}_joint" type="revolute">
+      <parent>${parent}</parent>
+      <child>rotor_${number}</child>
+      <axis>
+        <xyz>0 0 1</xyz>
+        <limit><lower>-1e+16</lower><upper>1e+16</upper></limit>
+      </axis>
+    </joint>
+    <plugin filename="gz-sim-multicopter-motor-model-system" name="gz::sim::systems::MulticopterMotorModel">
+      <jointName>rotor_${number}_joint</jointName>
+      <linkName>rotor_${number}</linkName>
+      <turningDirection>${direction}</turningDirection>
+      <timeConstantUp>0.0125</timeConstantUp>
+      <timeConstantDown>0.025</timeConstantDown>
+      <maxRotVelocity>1000</maxRotVelocity>
+      <!-- 12 N each at full speed, 2.3 times the drone's weight in total [PLACEHOLDER] -->
+      <motorConstant>1.2e-05</motorConstant>
+      <momentConstant>0.015</momentConstant>
+      <commandSubTopic>command/motor_speed</commandSubTopic>
+      <motorNumber>${number}</motorNumber>
+      <rotorDragCoefficient>2e-05</rotorDragCoefficient>
+      <rollingMomentCoefficient>1e-06</rollingMomentCoefficient>
+      <rotorVelocitySlowdownSim>20</rotorVelocitySlowdownSim>
+      <motorType>velocity</motorType>
+    </plugin>
+  </xacro:macro>
+
+  <!-- A front motor and its tilt servo. -->
+  <xacro:macro name="tilting_rotor" params="number y servo direction rgb">
+    <link name="motor_${number}">
+      <pose>${front_x} ${y} ${motor_z} 0 0 0</pose>
+      <inertial>
+        <mass>${motor_mass}</mass>
+        <inertia>
+          <ixx>1e-4</ixx><iyy>1e-4</iyy><izz>1e-4</izz>
+          <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+        </inertia>
+      </inertial>
+      <visual name="motor_${number}_visual">
+        <geometry><cylinder><length>0.040</length><radius>0.020</radius></cylinder></geometry>
+        <xacro:paint rgb="0.80 0.62 0.20"/>
+      </visual>
+    </link>
+    <joint name="motor_${number}_joint" type="revolute">
+      <parent>base_link</parent>
+      <child>motor_${number}</child>
+      <axis>
+        <xyz>0 1 0</xyz>
+        <!-- 5 degrees past what PX4 commands: a servo that reaches its limit sticks there in Gazebo.
+             Without an effort limit, Gazebo ignores the angle limits. -->
+        <limit>
+          <lower>${-tilt_back - radians(5)}</lower><upper>${radians(95)}</upper><effort>1e6</effort>
+        </limit>
+      </axis>
+    </joint>
+    <xacro:servo joint="motor_${number}_joint" number="${servo}"/>
+    <xacro:rotor number="${number}" x="${front_x}" y="${y}" parent="motor_${number}"
+                 direction="${direction}" rgb="${rgb}"/>
+  </xacro:macro>
+
+  <!-- A hinged surface. Positive angles raise its trailing edge. hinge: a point on the hinge line. -->
+  <xacro:macro name="surface" params="name servo hinge axis">
+    <link name="${name}">
+      <pose>${hinge} 0 0 0</pose>
+      <inertial>
+        <mass>0.0001</mass>
+        <inertia>
+          <ixx>0.000001</ixx><iyy>0.000001</iyy><izz>0.000001</izz>
+          <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+        </inertia>
+      </inertial>
+      <visual name="${name}_visual">
+        <pose relative_to="__model__"/>
+        <geometry><mesh><uri>$(arg dir)/meshes/${name}.obj</uri></mesh></geometry>
+        <xacro:paint rgb="0.10 0.25 0.70"/>
+      </visual>
+    </link>
+    <joint name="${name}_joint" type="revolute">
+      <parent>base_link</parent>
+      <child>${name}</child>
+      <axis>
+        <xyz>${axis}</xyz>
+        <limit><lower>-0.9</lower><upper>0.9</upper><effort>1e6</effort></limit>  <!-- PX4 sends 0.785 -->
+      </axis>
+    </joint>
+    <xacro:servo joint="${name}_joint" number="${servo}"/>
+  </xacro:macro>
+
+  <xacro:macro name="lift" params="a0 cla cp area upward joint gain">
+    <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
+      <a0>${a0}</a0>
+      <cla>${cla}</cla>
+      <cda>0.6</cda>
+      <cma>0</cma>
+      <alpha_stall>0.28</alpha_stall>
+      <cla_stall>-3.85</cla_stall>
+      <cda_stall>-0.9233984055</cda_stall>
+      <cma_stall>0</cma_stall>
+      <cp>${cp}</cp>
+      <area>${area}</area>
+      <air_density>1.2041</air_density>
+      <forward>1 0 0</forward>
+      <upward>${upward}</upward>
+      <link_name>base_link</link_name>
+      <control_joint_name>${joint}</control_joint_name>
+      <control_joint_rad_to_cl>${gain}</control_joint_rad_to_cl>
+    </plugin>
+  </xacro:macro>
+
+  <model name="vtol_dock">
+    <pose>0 0 ${base_height} 0 0 0</pose>
+
+    <link name="base_link">
+      <inertial>
+        <pose>${base_com_x} 0 0 0 0 0</pose>
+        <mass>${base_mass}</mass>
+        <inertia>  <!-- [PLACEHOLDER] -->
+          <ixx>0.050</ixx><iyy>0.032</iyy><izz>0.078</izz>
+          <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+        </inertia>
+      </inertial>
+
+      <xacro:macro name="shell" params="name rgb:='0.10 0.10 0.11'">
+        <visual name="${name}">
+          <geometry><mesh><uri>$(arg dir)/meshes/${name}.obj</uri></mesh></geometry>
+          <xacro:paint rgb="${rgb}"/>
+        </visual>
+      </xacro:macro>
+      <xacro:shell name="fuselage" rgb="0.85 0.85 0.85"/>
+      <xacro:shell name="left_wing"/>
+      <xacro:shell name="right_wing"/>
+      <xacro:shell name="left_tail"/>
+      <xacro:shell name="right_tail"/>
+
+      <collision name="fuselage_collision">
+        <pose>0.005 0 0 0 0 0</pose>
+        <geometry><box><size>0.50 0.09 0.09</size></box></geometry>
+      </collision>
+      <collision name="wing_collision">
+        <pose>-0.04 0 ${wing_z} 0 0 0</pose>
+        <geometry><box><size>0.16 ${2 * wing_y} 0.02</size></box></geometry>
+      </collision>
+      <collision name="left_tail_collision">
+        <pose>-0.48 0.119 0.136 ${pi / 4} 0 0</pose>
+        <geometry><box><size>0.10 0.33 0.01</size></box></geometry>
+      </collision>
+      <collision name="right_tail_collision">
+        <pose>-0.48 -0.119 0.136 ${-pi / 4} 0 0</pose>
+        <geometry><box><size>0.10 0.33 0.01</size></box></geometry>
+      </collision>
+
+      <xacro:beam name="left_motor_arm" xyz="${front_x / 2} ${front_y} ${motor_z}" size="${front_x} 0.014 0.014"/>
+      <xacro:beam name="right_motor_arm" xyz="${front_x / 2} ${-front_y} ${motor_z}" size="${front_x} 0.014 0.014"/>
+      <xacro:beam name="tail_boom" xyz="${(rear_x + boom_end) / 2} 0 ${boom_z}" size="${rear_x - boom_end} 0.012 0.012"/>
+      <visual name="rear_motor">
+        <pose>${rear_x} 0 ${motor_z} 0 0 0</pose>
+        <geometry><cylinder><length>0.040</length><radius>0.020</radius></cylinder></geometry>
+        <xacro:paint rgb="0.80 0.62 0.20"/>
+      </visual>
+
+      <!-- Skids, with legs up to the wing. Not on the drawing. -->
+      <xacro:macro name="landing_gear" params="side y">
+        <xacro:property name="leg" value="${base_height + wing_z - skid}"/>
+        <xacro:beam name="${side}_skid" xyz="0 ${y} ${-base_height + skid / 2}" size="0.40 ${skid} ${skid}"/>
+        <xacro:beam name="${side}_front_leg" xyz="0.02 ${y} ${wing_z - leg / 2}" size="${skid} ${skid} ${leg}"/>
+        <xacro:beam name="${side}_rear_leg" xyz="-0.09 ${y} ${wing_z - leg / 2}" size="${skid} ${skid} ${leg}"/>
+      </xacro:macro>
+      <xacro:landing_gear side="left" y="${skid_y}"/>
+      <xacro:landing_gear side="right" y="${-skid_y}"/>
+
+      <!-- PX4 finds these by name. -->
+      <sensor name="imu_sensor" type="imu">
+        <always_on>1</always_on>
+        <update_rate>250</update_rate>
+        <imu>
+          <angular_velocity><xacro:noise_xyz stddev="0.0003394" extra="3.8785e-05 1000"/></angular_velocity>
+          <linear_acceleration><xacro:noise_xyz stddev="0.004" extra="0.006 300"/></linear_acceleration>
+        </imu>
+      </sensor>
+      <sensor name="air_pressure_sensor" type="air_pressure">
+        <always_on>1</always_on>
+        <update_rate>50</update_rate>
+        <air_pressure><pressure><xacro:noise stddev="0.01"/></pressure></air_pressure>
+      </sensor>
+      <sensor name="magnetometer_sensor" type="magnetometer">
+        <always_on>1</always_on>
+        <update_rate>100</update_rate>
+        <magnetometer><xacro:noise_xyz stddev="0.0001"/></magnetometer>
+      </sensor>
+      <sensor name="navsat_sensor" type="navsat">
+        <always_on>1</always_on>
+        <update_rate>30</update_rate>
+      </sensor>
+    </link>
+
+    <include merge="true">
+      <uri>model://airspeed</uri>
+    </include>
+    <joint name="airspeed_joint" type="fixed">
+      <parent>base_link</parent>
+      <child>airspeed_link</child>
+    </joint>
+
+    <!-- Depth camera, on top of the nose. -->
+    <include merge="true">
+      <uri>model://OakD-Lite</uri>
+      <pose>${camera_x} 0.03 0.045 0 0 0</pose>
+    </include>
+    <joint name="camera_joint" type="fixed">
+      <parent>base_link</parent>
+      <child>camera_link</child>
+    </joint>
+
+    <xacro:tilting_rotor number="0" y="${-front_y}" servo="4" direction="ccw" rgb="0.75 0.75 0.75"/>
+    <xacro:tilting_rotor number="1" y="${front_y}" servo="5" direction="cw" rgb="0.75 0.75 0.75"/>
+    <xacro:rotor number="2" x="${rear_x}" y="0" parent="base_link" direction="ccw" rgb="0.75 0.75 0.75"/>
+
+    <xacro:surface name="left_aileron" servo="0" hinge="-0.088 0.35 0.034" axis="0 1 0"/>
+    <xacro:surface name="right_aileron" servo="1" hinge="-0.088 -0.35 0.034" axis="0 1 0"/>
+    <xacro:surface name="left_ruddervator" servo="2" hinge="-0.487 0.124 0.141" axis="0 0.7071 0.7071"/>
+    <xacro:surface name="right_ruddervator" servo="3" hinge="-0.487 -0.124 0.141" axis="0 0.7071 -0.7071"/>
+
+    <!-- Aerodynamics [PLACEHOLDER]: textbook estimates for each wing half (NACA 4415, 0.11 m2) and
+         each tail panel (0.032 m2, set 2 degrees nose down). Not from wind tunnel or CFD data. -->
+    <xacro:lift a0="0.073" cla="4.7" cp="0 0.31 ${wing_z}" area="0.11" upward="0 0 1"
+                joint="left_aileron_joint" gain="-1.3"/>
+    <xacro:lift a0="0.073" cla="4.7" cp="0 -0.31 ${wing_z}" area="0.11" upward="0 0 1"
+                joint="right_aileron_joint" gain="-1.3"/>
+    <xacro:lift a0="-0.035" cla="3.7" cp="-0.455 0.119 0.136" area="0.032" upward="0 -0.7071 0.7071"
+                joint="left_ruddervator_joint" gain="-2.2"/>
+    <xacro:lift a0="-0.035" cla="3.7" cp="-0.455 -0.119 0.136" area="0.032" upward="0 0.7071 0.7071"
+                joint="right_ruddervator_joint" gain="-2.2"/>
+
+    <!-- The dock link's origin is on the ground under the drone, so heights read directly. -->
+    <link name="dock_link">
+      <pose relative_to="base_link">0 0 ${-base_height} 0 0 0</pose>
+      <inertial>
+        <pose>0 0 ${body_top} 0 0 0</pose>
+        <mass>${dock_mass}</mass>
+        <inertia>
+          <ixx>${dock_mass * 0.002}</ixx><iyy>${dock_mass * 0.002}</iyy><izz>${dock_mass * 0.002}</izz>
+          <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+        </inertia>
+      </inertial>
+      <xacro:part name="left_lip" low="${body_bottom}" high="${neck_top}" length="${slot_length}"
+                  y="${(neck_width + lip_width) / 2}" width="${lip_width}"/>
+      <xacro:part name="right_lip" low="${body_bottom}" high="${neck_top}" length="${slot_length}"
+                  y="${-(neck_width + lip_width) / 2}" width="${lip_width}"/>
+      <xacro:part name="left_wall" low="${neck_top}" high="${slot_ceiling}" length="${slot_length}"
+                  y="${(head_width + wall) / 2}" width="${wall}"/>
+      <xacro:part name="right_wall" low="${neck_top}" high="${slot_ceiling}" length="${slot_length}"
+                  y="${-(head_width + wall) / 2}" width="${wall}"/>
+      <xacro:part name="ceiling" low="${slot_ceiling}" high="${body_top}" length="${slot_length}"
+                  width="${outer_width}"/>
+      <xacro:part name="post" low="${body_top}" high="${belly}" length="0.040" width="0.040"/>
+      <xacro:part name="tag_panel" low="${tag_bottom}" high="${tag_bottom + panel}" length="0.003"
+                  x="${slot_length / 2 - 0.0025}" width="${panel}"/>
+      <visual name="tag">
+        <pose>${slot_length / 2 - 0.0005} 0 ${tag_bottom + panel / 2} 0 0 0</pose>
+        <geometry><box><size>0.001 ${panel} ${panel}</size></box></geometry>
+        <material>
+          <diffuse>1 1 1 1</diffuse><specular>0 0 0 1</specular>
+          <pbr><metal>
+            <albedo_map>$(arg dir)/tag36h11_0.png</albedo_map>
+            <roughness>1</roughness><metalness>0</metalness>
+          </metal></pbr>
+        </material>
+      </visual>
+    </link>
+    <joint name="dock_joint" type="fixed">
+      <parent>base_link</parent>
+      <child>dock_link</child>
+    </joint>
+  </model>
+</sdf>

@@ -1,0 +1,130 @@
+#!/bin/sh
+#
+# @name Gazebo tri-motor tiltrotor VTOL with payload dock
+#
+# @type VTOL Tiltrotor
+#
+# PX4 settings for model.sdf.xacro. sim/launch.sh adds this file to PX4's airframes when it starts.
+# Based on PX4's 4020_gz_tiltrotor, which has four rotors and is far bigger. Positions and tilt
+# limits must match the model. Gains are tuned for the simulation only: don't fly them.
+
+. ${R}etc/init.d/rc.vtol_defaults
+
+PX4_SIMULATOR=${PX4_SIMULATOR:=gz}
+PX4_GZ_WORLD=${PX4_GZ_WORLD:=default}
+PX4_SIM_MODEL=${PX4_SIM_MODEL:=vtol_dock}
+
+param set-default SIM_GZ_EN 1
+
+param set-default MAV_TYPE 21
+param set-default VT_TYPE 1
+param set-default CA_AIRFRAME 3
+
+# Rotors, metres forward and right of base_link: front right, front left, rear.
+param set-default CA_ROTOR_COUNT 3
+param set-default CA_ROTOR0_PX 0.119
+param set-default CA_ROTOR0_PY 0.328
+param set-default CA_ROTOR0_KM 0.015
+param set-default CA_ROTOR0_TILT 1
+param set-default CA_ROTOR1_PX 0.119
+param set-default CA_ROTOR1_PY -0.328
+param set-default CA_ROTOR1_KM -0.015
+param set-default CA_ROTOR1_TILT 2
+param set-default CA_ROTOR2_PX -0.245
+param set-default CA_ROTOR2_PY 0
+param set-default CA_ROTOR2_KM 0.015
+
+# Front rotors tilt from 20 degrees back to 90 forward. Hover yaw comes from tilting one
+# forward and one back, which also cancels the rear rotor's torque: it needs no yaw servo.
+param set-default CA_SV_TL_COUNT 2
+param set-default CA_SV_TL0_MINA -20
+param set-default CA_SV_TL0_MAXA 90
+param set-default CA_SV_TL0_TD 0
+param set-default CA_SV_TL0_CT 1
+param set-default CA_SV_TL1_MINA -20
+param set-default CA_SV_TL1_MAXA 90
+param set-default CA_SV_TL1_TD 0
+param set-default CA_SV_TL1_CT 1
+
+# Tilt as a fraction of that range: (degrees + 20) / 110.
+param set-default VT_TILT_MC 0.182
+param set-default VT_TILT_TRANS 0.67
+param set-default VT_TILT_FW 1
+
+# Left aileron, right aileron, left V-tail, right V-tail.
+param set-default CA_SV_CS_COUNT 4
+param set-default CA_SV_CS0_TYPE 1
+param set-default CA_SV_CS0_TRQ_R -0.5
+param set-default CA_SV_CS1_TYPE 2
+param set-default CA_SV_CS1_TRQ_R 0.5
+param set-default CA_SV_CS2_TYPE 7
+param set-default CA_SV_CS2_TRQ_P 0.5
+param set-default CA_SV_CS2_TRQ_Y 0.5
+param set-default CA_SV_CS3_TYPE 8
+param set-default CA_SV_CS3_TRQ_P 0.5
+param set-default CA_SV_CS3_TRQ_Y -0.5
+
+# Gazebo outputs: rotors in rad/s, then the surfaces and the two tilts.
+param set-default SIM_GZ_EC_FUNC1 101
+param set-default SIM_GZ_EC_FUNC2 102
+param set-default SIM_GZ_EC_FUNC3 103
+param set-default SIM_GZ_EC_MIN1 10
+param set-default SIM_GZ_EC_MIN2 10
+param set-default SIM_GZ_EC_MIN3 10
+param set-default SIM_GZ_EC_MAX1 1000
+param set-default SIM_GZ_EC_MAX2 1000
+param set-default SIM_GZ_EC_MAX3 1000
+param set-default SIM_GZ_SV_FUNC1 201
+param set-default SIM_GZ_SV_FUNC2 202
+param set-default SIM_GZ_SV_FUNC3 203
+param set-default SIM_GZ_SV_FUNC4 204
+param set-default SIM_GZ_SV_FUNC5 205
+param set-default SIM_GZ_SV_FUNC6 206
+param set-default SIM_GZ_SV_MINA5 -20
+param set-default SIM_GZ_SV_MAXA5 90
+param set-default SIM_GZ_SV_DIS5 182
+param set-default SIM_GZ_SV_MINA6 -20
+param set-default SIM_GZ_SV_MAXA6 90
+param set-default SIM_GZ_SV_DIS6 182
+
+# Simulated thrust goes with speed squared.
+param set-default THR_MDL_FAC 1
+
+# The rear rotor stops in fixed-wing flight. PX4's ESC check would call that a failure.
+param set-default FD_ESCS_EN 0
+
+# Hover
+param set-default MPC_THR_HOVER 0.43
+param set-default MC_AIRMODE 1
+param set-default MC_YAWRATE_P 0.3
+param set-default MC_YAWRATE_I 0.3
+param set-default MPC_XY_VEL_P_ACC 3
+param set-default MPC_XY_VEL_I_ACC 4
+param set-default MPC_XY_VEL_D_ACC 0.1
+param set-default VT_FWD_THRUST_EN 4
+param set-default VT_FWD_THRUST_SC 0.5
+param set-default MIS_TAKEOFF_ALT 10
+
+# Fixed wing. Airspeeds in m/s; the wing stalls at about 9.5.
+param set-default FW_AIRSPD_STALL 9.5
+param set-default FW_AIRSPD_MIN 11
+param set-default FW_AIRSPD_TRIM 14
+param set-default FW_AIRSPD_MAX 20
+param set-default VT_ARSP_BLEND 8
+param set-default VT_ARSP_TRANS 12
+param set-default NPFG_PERIOD 12
+param set-default FW_PR_FF 0.2
+param set-default FW_PR_P 0.3
+param set-default FW_PSP_OFF 2
+param set-default FW_P_LIM_MIN -15
+param set-default FW_RR_FF 0.1
+param set-default FW_RR_P 0.3
+param set-default FW_THR_TRIM 0.10
+param set-default FW_THR_MAX 0.40
+param set-default FW_THR_MIN 0.01
+param set-default FW_T_CLMB_MAX 5
+param set-default FW_T_SINK_MAX 4
+param set-default FW_T_SINK_MIN 1.8
+
+# Return if QGroundControl disconnects, as PX4's x500 does.
+param set-default NAV_DLL_ACT 2

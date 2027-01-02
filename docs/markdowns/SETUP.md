@@ -548,9 +548,17 @@ The output should look the same as shown under [Setup - Windows](#setup---window
 ### What's in the sim
 
 - **Landing zone (`--world dlz`):** the 8 ft x 8 ft DLZ, with a black line in a square and a notch at each corner for a payload to rest on. The line layout is a placeholder. To change it, edit and run `gz_worlds/generate_dlz_world.py`.
-- **Drone:** PX4's x500 with our payload slit and AprilTag added. The payload enters from the x500's front, which stands in for the right side of our drone, because the x500's landing skids block its sides.
-- **AprilTag:** family 36h11, ID 0, black square 90 mm wide, above the slit. Its size and position are placeholders set in `sim/models/x500_dock/model.sdf.xacro`.
+- **Drone:** our tri-motor tiltrotor VTOL, with a depth camera, the payload slit and the AprilTag. The layout, 1.336 m wingspan and 1.588 kg weight come from the configuration drawing. The aerodynamics, thrust and landing gear are placeholders, so don't use the sim to judge speed, endurance or flight gains. The payload enters from the drone's front, which stands in for the right side of our drone, because the landing skids block its sides.
+- **AprilTag:** family 36h11, ID 0, black square 90 mm wide, above the slit. Its size and position are placeholders set in `sim/models/vtol_dock/model.sdf.xacro`.
 - **Payload:** starts 0.6 m from the drone, facing the tag. Its dimensions are in `ros_ws/src/payload_description/config/payload.yaml`.
+
+### Fly it as a plane
+
+The drone takes off and lands like a multicopter, and everything that flew the old quadcopter works the same in that mode. To switch to fixed-wing flight:
+
+1. Take off and climb to at least 20 m, with about 100 m clear around you.
+2. In QGC, click the flight mode (top left, marked **MR VTOL**) and pick the transition to fixed wing. The two wing rotors tilt forward and the rear one stops. Once in fixed-wing flight it can't stop in place: it circles at about 14 m/s, 80 m from the circle's centre.
+3. Transition back to multi-rotor the same way before landing. It needs about 80 m to slow down.
 
 ### Launch options
 
